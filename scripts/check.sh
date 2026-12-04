@@ -12,3 +12,6 @@ swift build
 # gate run a 5,000-input subset so the suite stays fast; the full 100,000
 # mode is what the M4 "Done when" line verifies.
 MP_FUZZ_COUNT=5000 swift test
+# Quick benchmark (M6): a ~1 MB document keeps the gate fast. The full 10 MB
+# run is what scripts/benchmark.sh and docs/PERF.md use.
+scripts/benchmark.sh 1000000

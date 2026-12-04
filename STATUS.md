@@ -1,15 +1,13 @@
 # Status
 
-- **Current milestone:** M5 (Codable support) — complete.
-- **Last done:** M5 (Codable support). `MessagePackEncoder`/`MessagePackDecoder`
-  cover structs, enums (raw-value and associated values), optionals, arrays,
-  dictionaries (string and integer keys), `Date` (timestamp extension by
-  default, plus `.seconds`/`.nanoseconds`/`.custom` strategies) and `Data`
-  (as bin). Key strategies: `.useDefaultKeys`, `.convertToSnakeCase`,
-  `.integerKeys`. Errors carry the coding path (`typeMismatch`,
-  `keyNotFound`, `valueNotFound`, `dataCorrupted`). 59/59 unit + 85/85
-  conformance green.
-- **Next step:** M6 (performance benchmark).
+- **Current milestone:** M6 (Performance) — complete.
+- **Last done:** M6 (performance benchmark). `scripts/benchmark.sh` encodes and
+  decodes a generated document (10 MB by default; a size in bytes as the first
+  argument gives a quick run) and prints throughput for Codable encode/decode,
+  raw `Value` encode/decode and streaming decode. `scripts/check.sh` runs a
+  ~1 MB quick benchmark. `docs/PERF.md` records the 10 MB numbers.
+- **Next step:** M7 (documentation and 0.1.0): README API guide with examples
+  verified by a test, `CHANGELOG.md`, and tag `v0.1.0`.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -21,6 +19,10 @@
 
 ## Log
 
+- 2026-12-04: M6 committed and pushed. `scripts/benchmark.sh` (10 MB default,
+  size arg for quick runs) + quick benchmark in `scripts/check.sh`;
+  `docs/PERF.md` records 10 MB throughput (Codable 24.1/15.5 MB/s, Value
+  65.3/33.6 MB/s, streaming 34.2 MB/s). 59/59 unit + 85/85 conformance green.
 - 2026-12-04: M5 committed and pushed. `MessagePackEncoder`/`MessagePackDecoder`
   (Codable): structs, enums (raw-value + associated values), optionals,
   arrays, dictionaries (string + integer keys), `Date` (timestamp default +
@@ -33,8 +35,3 @@
 - 2026-12-04: CI fixed on main. Extracted the conformance JSON parser into
   `JsonParser.swift` (cross-platform, exact number text) and switched CI to
   the runners' preinstalled Swift. 17/17 unit + 85/85 conformance green.
-- 2026-12-03: M3 committed and pushed (Timestamp type, Date mapping,
-  ExtensionRegistry, decoder/encoder extension support, conformance harness
-  uses real timestamp path). Conformance 85/85, unit tests 17/17.
-- 2026-12-03: M0–M2 committed and pushed (package, Value, decoder/encoder,
-  vendored suite + harness, check.sh + CI). Conformance 85/85.

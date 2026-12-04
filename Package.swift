@@ -15,6 +15,11 @@ let package = Package(
             name: "MessagePack",
             path: "Sources/MessagePack"
         ),
+        .executableTarget(
+            name: "MessagePackBenchmark",
+            dependencies: ["MessagePack"],
+            path: "Sources/MessagePackBenchmark"
+        ),
         .testTarget(
             name: "MessagePackTests",
             dependencies: ["MessagePack"],
