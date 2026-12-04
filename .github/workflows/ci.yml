@@ -16,10 +16,12 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Set up Swift
-        uses: swift-actions/setup-swift@v2.4.0
-        with:
-          swift-version: "5.10"
+      # Both runner images ship a current Swift; the setup-swift action
+      # installs an older toolchain that cannot parse the macOS runner's
+      # newer Foundation interface, and does not support the Linux runner's
+      # Ubuntu release. Use the preinstalled toolchain instead.
+      - name: Show Swift version
+        run: swift --version
 
       - name: Run checks
         run: sh scripts/check.sh
