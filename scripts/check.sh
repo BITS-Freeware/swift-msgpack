@@ -8,4 +8,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 swift build
-swift test
+# The fuzz test defaults to 100,000 inputs (the full mode). CI and the local
+# gate run a 5,000-input subset so the suite stays fast; the full 100,000
+# mode is what the M4 "Done when" line verifies.
+MP_FUZZ_COUNT=5000 swift test

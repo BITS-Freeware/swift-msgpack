@@ -25,6 +25,18 @@ public struct Encoder: Sendable {
     /// The bytes encoded so far.
     public var output: Data { Data(bytes) }
 
+    /// Return the bytes encoded so far and reset the output.
+    ///
+    /// This is O(n) in the number of bytes currently pending, not in the
+    /// total number of bytes encoded over the encoder's lifetime. A
+    /// streaming encoder uses it to move each value's bytes out as they are
+    /// produced, so the encoder's buffer stays bounded by the largest single
+    /// value.
+    public mutating func drain() -> [UInt8] {
+        defer { bytes.removeAll(keepingCapacity: true) }
+        return bytes
+    }
+
     /// Encode a value as an extension of the given type, using the given
     /// registry.
     ///

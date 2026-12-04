@@ -49,6 +49,71 @@ public enum Value: Equatable, Hashable, Sendable {
     }
 }
 
+// MARK: - Equality and hashing
+
+/// Equality and hashing compare floats by their exact bit pattern, not by
+/// numeric value. This keeps the "exact format" promise: `-0.0` and `0.0`
+/// are distinct (they encode to different wire bytes), and a NaN is equal to
+/// a NaN with the same payload (synthesized `==` would say a NaN is never
+/// equal to anything, not even itself).
+extension Value {
+    public static func == (lhs: Value, rhs: Value) -> Bool {
+        switch (lhs, rhs) {
+        case (.null, .null):
+            return true
+        case (.bool(let a), .bool(let b)):
+            return a == b
+        case (.int(let a), .int(let b)):
+            return a == b
+        case (.uint(let a), .uint(let b)):
+            return a == b
+        case (.float32(let a), .float32(let b)):
+            return a.bitPattern == b.bitPattern
+        case (.float64(let a), .float64(let b)):
+            return a.bitPattern == b.bitPattern
+        case (.str(let a), .str(let b)):
+            return a == b
+        case (.bin(let a), .bin(let b)):
+            return a == b
+        case (.array(let a), .array(let b)):
+            return a == b
+        case (.map(let a), .map(let b)):
+            return a == b
+        case (.ext(let ta, let da), .ext(let tb, let db)):
+            return ta == tb && da == db
+        default:
+            return false
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .null:
+            hasher.combine(0)
+        case .bool(let v):
+            hasher.combine(1); hasher.combine(v)
+        case .int(let v):
+            hasher.combine(2); hasher.combine(v)
+        case .uint(let v):
+            hasher.combine(3); hasher.combine(v)
+        case .float32(let v):
+            hasher.combine(4); hasher.combine(v.bitPattern)
+        case .float64(let v):
+            hasher.combine(5); hasher.combine(v.bitPattern)
+        case .str(let v):
+            hasher.combine(6); hasher.combine(v)
+        case .bin(let v):
+            hasher.combine(7); hasher.combine(v)
+        case .array(let v):
+            hasher.combine(8); hasher.combine(v)
+        case .map(let v):
+            hasher.combine(9); hasher.combine(v)
+        case .ext(let t, let d):
+            hasher.combine(10); hasher.combine(t); hasher.combine(d)
+        }
+    }
+}
+
 // MARK: - Exact integer accessors
 
 extension Value {

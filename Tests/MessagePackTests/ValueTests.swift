@@ -35,4 +35,22 @@ struct ValueTests {
         var d2 = Decoder(Data([0xe0]))
         #expect(try d2.decode() == .int(-32))
     }
+
+    @Test("floats compare by exact bit pattern")
+    func floatEquality() {
+        // A NaN is equal to a NaN with the same payload. Synthesized ==
+        // would say a NaN is never equal to anything, not even itself.
+        let nan = Float32.nan
+        #expect(Value.float32(nan) == .float32(nan))
+        #expect(Value.float64(Double.nan) == .float64(Double.nan))
+        // -0.0 and 0.0 are distinct: they encode to different wire bytes.
+        #expect(Value.float32(-0.0) != .float32(0.0))
+        #expect(Value.float64(-0.0) != .float64(0.0))
+        // But -0.0 == -0.0 and 0.0 == 0.0.
+        #expect(Value.float32(-0.0) == .float32(-0.0))
+        #expect(Value.float32(0.0) == .float32(0.0))
+        // Hashing agrees with equality.
+        #expect(Set([Value.float32(nan), .float32(nan)]).count == 1)
+        #expect(Set([Value.float32(-0.0), .float32(0.0)]).count == 2)
+    }
 }
