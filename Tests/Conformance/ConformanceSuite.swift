@@ -42,22 +42,32 @@ enum ConformanceSuite {
     static func load(from directory: URL) throws -> [ConformanceCase] {
         let url = directory.appendingPathComponent("msgpack-test-suite.json")
         let data = try Data(contentsOf: url)
-        let json = try JSONSerialization.jsonObject(with: data)
-        guard let dict = json as? [String: Any] else {
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw ConformanceError.badFormat
+        }
+        let json = try JsonParser.parse(text)
+        guard let top = json.asObject else {
             throw ConformanceError.badFormat
         }
         var cases: [ConformanceCase] = []
         // Sort by file name so the order is deterministic.
-        for file in dict.keys.sorted() {
-            guard let arr = dict[file] as? [[String: Any]] else {
+        for (file, value) in top.sorted(by: { $0.key < $1.key }) {
+            guard let arr = value.asArray else {
                 throw ConformanceError.badFormat
             }
             for (i, raw) in arr.enumerated() {
                 let caseValue = try parseValue(raw)
-                guard let encs = raw["msgpack"] as? [String] else {
+                guard let encs = raw.member("msgpack")?.asArray else {
                     throw ConformanceError.missingEncodings
                 }
-                let encodings = try encs.map { try parseHex($0) }
+                var encStrings: [String] = []
+                for e in encs {
+                    guard let s = e.asString else {
+                        throw ConformanceError.missingEncodings
+                    }
+                    encStrings.append(s)
+                }
+                let encodings = try encStrings.map { try parseHex($0) }
                 cases.append(ConformanceCase(
                     file: file,
                     id: "\(file)#\(i)",
@@ -69,30 +79,30 @@ enum ConformanceSuite {
         return cases
     }
 
-    /// Parse the logical value out of a raw case dictionary.
-    private static func parseValue(_ raw: [String: Any]) throws -> ConformanceCase.CaseValue {
-        if raw["nil"] != nil {
+    /// Parse the logical value out of a raw case object.
+    private static func parseValue(_ raw: JsonValue) throws -> ConformanceCase.CaseValue {
+        if raw.member("nil") != nil {
             return .null
         }
-        if let b = raw["bool"] as? Bool {
+        if let b = raw.member("bool")?.asBool {
             return .bool(b)
         }
-        if let n = raw["number"] {
+        if let n = raw.member("number") {
             return numberValue(n)
         }
-        if let b = raw["bignum"] as? String {
+        if let b = raw.member("bignum")?.asString {
             return .int(b)
         }
-        if let s = raw["string"] as? String {
+        if let s = raw.member("string")?.asString {
             return .str(s)
         }
-        if let b = raw["binary"] as? String {
+        if let b = raw.member("binary")?.asString {
             return .bin(try parseHex(b))
         }
-        if let a = raw["array"] as? [Any] {
+        if let a = raw.member("array")?.asArray {
             return try .array(a.map { try parseAny($0) })
         }
-        if let m = raw["map"] as? [String: Any] {
+        if let m = raw.member("map")?.asObject {
             // JSON objects have string keys.
             var entries: [(key: ConformanceCase.CaseValue, value: ConformanceCase.CaseValue)] = []
             for (k, v) in m {
@@ -100,79 +110,59 @@ enum ConformanceSuite {
             }
             return .map(entries)
         }
-        if let t = raw["timestamp"] as? [Any] {
-            let secs = (t[0] as? NSNumber)?.int64Value ?? 0
-            let nanos = (t[1] as? NSNumber)?.int32Value ?? 0
+        if let t = raw.member("timestamp")?.asArray {
+            let secs = (t.first?.asNumber).map { Int64($0) ?? 0 } ?? 0
+            let nanos = (t.count > 1 ? t[1].asNumber : nil).map { Int32($0) ?? 0 } ?? 0
             return .timestamp(seconds: secs, nanos: nanos)
         }
-        if let e = raw["ext"] as? [Any] {
-            let type = Int8((e[0] as? NSNumber)?.int8Value ?? 0)
-            let data = try parseHex(e[1] as? String ?? "")
+        if let e = raw.member("ext")?.asArray {
+            let type = (e.first?.asNumber).map { Int8($0) ?? 0 } ?? 0
+            let data = try parseHex(e.count > 1 ? (e[1].asString ?? "") : "")
             return .ext(type: type, data: data)
         }
         throw ConformanceError.unknownValue
     }
 
     /// Parse an arbitrary JSON value (used inside arrays and maps).
-    private static func parseAny(_ any: Any) throws -> ConformanceCase.CaseValue {
-        if any is NSNull {
+    private static func parseAny(_ any: JsonValue) throws -> ConformanceCase.CaseValue {
+        switch any {
+        case .null:
             return .null
-        }
-        // A real JSON boolean is a CFBoolean; a JSON number is an NSNumber
-        // that is *not* a CFBoolean. `as? Bool` is unreliable here because
-        // NSNumber bridges to Bool for any non-zero value.
-        if CFGetTypeID(any as CFTypeRef) == CFBooleanGetTypeID() {
-            return .bool((any as! NSNumber).boolValue)
-        }
-        if let n = any as? NSNumber {
-            return numberValue(n)
-        }
-        if let s = any as? String {
+        case .bool(let b):
+            return .bool(b)
+        case .number(let s):
+            return numberValue(.number(s))
+        case .string(let s):
             return .str(s)
-        }
-        if let a = any as? [Any] {
+        case .array(let a):
             return try .array(a.map { try parseAny($0) })
-        }
-        if let m = any as? [String: Any] {
+        case .object(let m):
             var entries: [(key: ConformanceCase.CaseValue, value: ConformanceCase.CaseValue)] = []
             for (k, v) in m {
                 entries.append((key: .str(k), value: try parseAny(v)))
             }
             return .map(entries)
         }
-        throw ConformanceError.unknownValue
-    }
-
-    /// Convert a JSON number to an exact integer string.
-    ///
-    /// `NSNumber.stringValue` preserves the exact representation the number
-    /// was parsed from, so large integers (e.g. `18446744073709551615`) are
-    /// not corrupted by a double round-trip.
-    private static func exactNumberString(_ n: Any) -> String {
-        if let num = n as? NSNumber {
-            return num.stringValue
-        }
-        return String(describing: n)
     }
 
     /// Convert a JSON number to a `CaseValue`, distinguishing floats from
-    /// integers. `CFNumberIsFloatType` reports `true` for numbers the JSON
-    /// parser stored as a floating-point type (e.g. `0.5`), and `false` for
-    /// integer-valued numbers (e.g. `1`, `4294967296`).
-    private static func numberValue(_ n: Any) -> ConformanceCase.CaseValue {
-        guard let num = n as? NSNumber else {
+    /// integers. A number with a fractional part or an exponent is a float;
+    /// otherwise it is an integer. The exact decimal text is preserved so
+    /// large integers are not corrupted by a floating-point round-trip.
+    private static func numberValue(_ n: JsonValue) -> ConformanceCase.CaseValue {
+        guard let s = n.asNumber else {
             return .int(String(describing: n))
         }
-        if CFNumberIsFloatType(num) {
-            return .float(num.stringValue)
+        if s.contains(".") || s.contains("e") || s.contains("E") {
+            return .float(s)
         }
-        return .int(num.stringValue)
+        return .int(s)
     }
 
     /// Parse a dash-separated hex string into bytes.
     static func parseHex(_ s: String) throws -> [UInt8] {
         let parts = s.split(separator: "-").map(String.init)
-        var out = [UInt8]()
+        var out: [UInt8] = []
         out.reserveCapacity(parts.count)
         for p in parts {
             guard p.count == 2, let b = UInt8(p, radix: 16) else {
@@ -190,3 +180,4 @@ enum ConformanceError: Error, Equatable {
     case badHex
     case unknownValue
 }
+
