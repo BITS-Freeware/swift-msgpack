@@ -1,18 +1,15 @@
 # Status
 
-- **Current milestone:** M5 (Codable support) — starting.
-- **Last done:** M4 (streaming and safety) complete. Streaming decoder and
-  encoder built on the shared `DecoderCore` (same safe limits and error
-  kinds as the buffered path). Seeded fuzz test (100,000 random inputs;
-  5,000 in the CI gate) confirms no crash/hang and buffered/streaming
-  agreement; hostile inputs (huge lengths, deep nesting, invalid UTF-8,
-  reserved bytes, long fixint runs) rejected without allocating. The 100k
-  run surfaced a real bug: `Value` used synthesized equality, so NaN ≠ NaN
-  — fixed by comparing floats by exact bit pattern (also makes `-0.0` ≠
-  `0.0`, matching the exact-format promise). `check.sh` pins
-  `MP_FUZZ_COUNT=5000`. 38/38 unit + 85/85 conformance green.
-- **Next step:** M5 — `Codable` support (encode/decode `Codable` types to
-  and from MessagePack, with the timestamp extension mapping `Date`).
+- **Current milestone:** M5 (Codable support) — complete.
+- **Last done:** M5 (Codable support). `MessagePackEncoder`/`MessagePackDecoder`
+  cover structs, enums (raw-value and associated values), optionals, arrays,
+  dictionaries (string and integer keys), `Date` (timestamp extension by
+  default, plus `.seconds`/`.nanoseconds`/`.custom` strategies) and `Data`
+  (as bin). Key strategies: `.useDefaultKeys`, `.convertToSnakeCase`,
+  `.integerKeys`. Errors carry the coding path (`typeMismatch`,
+  `keyNotFound`, `valueNotFound`, `dataCorrupted`). 59/59 unit + 85/85
+  conformance green.
+- **Next step:** M6 (performance benchmark).
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -24,6 +21,11 @@
 
 ## Log
 
+- 2026-12-04: M5 committed and pushed. `MessagePackEncoder`/`MessagePackDecoder`
+  (Codable): structs, enums (raw-value + associated values), optionals,
+  arrays, dictionaries (string + integer keys), `Date` (timestamp default +
+  `.seconds`/`.nanoseconds`/`.custom`), `Data` (bin), key strategies
+  (default/snake/integer), coding-path errors. 59/59 unit + 85/85 conformance.
 - 2026-12-04: M4 committed and pushed. Streaming decoder/encoder on the
   shared `DecoderCore`; 100k-input fuzz (5k in check.sh) + hostile cases
   green; fixed `Value` float equality to compare by bit pattern (NaN == NaN,
