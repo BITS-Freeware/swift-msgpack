@@ -9,11 +9,7 @@
 
 ## Needs the Maintainer
 
-- Move to BITS-Freeware (the repository is done and tagged `v0.1.0`).
-- The open PR `claude/project-thread-nnp8hf` is stale: it carries the old
-  CoreFoundation-based conformance parser that does not compile on Linux.
-  main now has the cross-platform fix, so that PR would regress main if
-  merged. Please close it (I don't merge or delete other agents' branches).
+- Nothing.
 
 ## Log
 
@@ -27,3 +23,4 @@
   size arg for quick runs) + quick benchmark in `scripts/check.sh`;
   `docs/PERF.md` records 10 MB throughput (Codable 24.1/15.5 MB/s, Value
   65.3/33.6 MB/s, streaming 34.2 MB/s). 59/59 unit + 85/85 conformance green.
+- 2026-12-04: moved to BITS-Freeware/swift-msgpack.
