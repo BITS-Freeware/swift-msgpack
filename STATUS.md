@@ -1,18 +1,18 @@
 # Status
 
-- **Current milestone:** M4 (Streaming and safety)
-- **Last done:** CI fixed and green locally. Two commits on main:
-  (1) extracted the conformance suite's JSON parsing into a small
-  cross-platform recursive-descent parser (`JsonParser.swift`) that keeps
-  exact number text and records booleans as their own case — the old
-  `JSONSerialization` path was lossy on Linux; (2) CI now uses the
-  runners' preinstalled Swift instead of `setup-swift` (whose old toolchain
-  crashed on the macOS runner's newer Foundation interface and is
-  unsupported on the Linux runner's Ubuntu). 17/17 unit tests + 85/85
-  conformance pass; `scripts/check.sh` green.
-- **Next step:** M4 — streaming decoder/encoder over byte chunks, plus the
-  seeded fuzz test (100k inputs full, 5k in check.sh) and hostile hand-written
-  cases (huge lengths, deep nesting, truncated input).
+- **Current milestone:** M5 (Codable support) — starting.
+- **Last done:** M4 (streaming and safety) complete. Streaming decoder and
+  encoder built on the shared `DecoderCore` (same safe limits and error
+  kinds as the buffered path). Seeded fuzz test (100,000 random inputs;
+  5,000 in the CI gate) confirms no crash/hang and buffered/streaming
+  agreement; hostile inputs (huge lengths, deep nesting, invalid UTF-8,
+  reserved bytes, long fixint runs) rejected without allocating. The 100k
+  run surfaced a real bug: `Value` used synthesized equality, so NaN ≠ NaN
+  — fixed by comparing floats by exact bit pattern (also makes `-0.0` ≠
+  `0.0`, matching the exact-format promise). `check.sh` pins
+  `MP_FUZZ_COUNT=5000`. 38/38 unit + 85/85 conformance green.
+- **Next step:** M5 — `Codable` support (encode/decode `Codable` types to
+  and from MessagePack, with the timestamp extension mapping `Date`).
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -24,6 +24,10 @@
 
 ## Log
 
+- 2026-12-04: M4 committed and pushed. Streaming decoder/encoder on the
+  shared `DecoderCore`; 100k-input fuzz (5k in check.sh) + hostile cases
+  green; fixed `Value` float equality to compare by bit pattern (NaN == NaN,
+  -0.0 != 0.0). 38/38 unit + 85/85 conformance green.
 - 2026-12-04: CI fixed on main. Extracted the conformance JSON parser into
   `JsonParser.swift` (cross-platform, exact number text) and switched CI to
   the runners' preinstalled Swift. 17/17 unit + 85/85 conformance green.
