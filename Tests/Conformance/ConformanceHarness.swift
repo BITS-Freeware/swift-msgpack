@@ -101,10 +101,9 @@ enum ConformanceHarness {
             }
             return .map(map)
         case .timestamp(let secs, let nanos):
-            // Represent a timestamp as the extension type -1 with the
-            // smallest form. This is handled in M3; for now produce the
-            // 64-bit form so the decode side can be checked.
-            return timestampValue(seconds: secs, nanos: nanos)
+            // The timestamp extension (type -1), in the smallest wire form
+            // that fits.
+            return try Value.timestamp(Timestamp(seconds: secs, nanoseconds: Int64(nanos)))
         case .ext(let type, let data):
             return .ext(type, Data(data))
         }
@@ -137,48 +136,6 @@ enum ConformanceHarness {
             throw ConformanceError.unknownValue
         }
         return .uint(u)
-    }
-
-    /// Build the `Value` for a timestamp, in the smallest extension form.
-    ///
-    /// The three timestamp formats (extension type -1):
-    ///   32-bit (d6): `[secs:4]` — seconds in [0, 2^32), nanos == 0.
-    ///   64-bit (d7): `(nanos << 34) | secs` packed into 8 bytes —
-    ///     seconds in [0, 2^34), nanos in [0, 1e9).
-    ///   96-bit (c7 0c): `[nanos:4][secs:8]` — signed seconds, nanos in [0, 1e9).
-    static func timestampValue(seconds: Int64, nanos: Int32) -> Value {
-        // 32-bit form: seconds in [0, 2^32), nanos == 0.
-        if nanos == 0 && seconds >= 0 && seconds <= 0xffff_ffff {
-            let s = UInt32(seconds)
-            var bytes = [UInt8]()
-            bytes.append(UInt8(s >> 24))
-            bytes.append(UInt8((s >> 16) & 0xff))
-            bytes.append(UInt8((s >> 8) & 0xff))
-            bytes.append(UInt8(s & 0xff))
-            return .ext(-1, Data(bytes))
-        }
-        // 64-bit form: seconds in [0, 2^34), nanos in [0, 1e9).
-        // data64 = (nanos << 34) | secs
-        if seconds >= 0 && seconds < (1 << 34) && nanos >= 0 && nanos < 1_000_000_000 {
-            let data64 = (UInt64(nanos) << 34) | UInt64(seconds)
-            var bytes = [UInt8]()
-            for shift in stride(from: 56, through: 0, by: -8) {
-                bytes.append(UInt8((data64 >> UInt64(shift)) & 0xff))
-            }
-            return .ext(-1, Data(bytes))
-        }
-        // 96-bit form: [nanos:4][secs:8]
-        var bytes = [UInt8]()
-        let n = UInt32(nanos)
-        bytes.append(UInt8(n >> 24))
-        bytes.append(UInt8((n >> 16) & 0xff))
-        bytes.append(UInt8((n >> 8) & 0xff))
-        bytes.append(UInt8(n & 0xff))
-        let s = UInt64(bitPattern: seconds)
-        for shift in stride(from: 56, through: 0, by: -8) {
-            bytes.append(UInt8((s >> UInt64(shift)) & 0xff))
-        }
-        return .ext(-1, Data(bytes))
     }
 
     /// Whether two values are logically equal for conformance checking.
