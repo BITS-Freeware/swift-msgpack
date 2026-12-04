@@ -16,10 +16,9 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Set up Swift
-        uses: swiftlang/setup-swift@1.7.0
-        with:
-          swift-version: "5.10"
+      # Both runner images come with Swift preinstalled; the setup action this used does not exist.
+      - name: Show Swift version
+        run: swift --version
 
       - name: Run checks
         run: sh scripts/check.sh
