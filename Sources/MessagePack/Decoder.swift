@@ -9,12 +9,14 @@ public struct Decoder: Sendable {
     private let data: [UInt8]
     private var pos: Int
     private let limits: Limits
+    private let registry: ExtensionRegistry?
 
     /// Create a decoder over the given bytes with the given limits.
     public init(_ data: Data, limits: Limits = .default) {
         self.data = [UInt8](data)
         self.pos = 0
         self.limits = limits
+        self.registry = nil
     }
 
     /// Create a decoder over the given bytes with the given limits.
@@ -22,6 +24,38 @@ public struct Decoder: Sendable {
         self.data = data
         self.pos = 0
         self.limits = limits
+        self.registry = nil
+    }
+
+    /// Create a decoder over the given bytes with the given limits and an
+    /// extension registry.
+    ///
+    /// With a registry, an extension value whose type has a registered
+    /// handler is decoded into the handler's value type: a timestamp
+    /// extension becomes a `Date`, and so on. Unregistered types decode to
+    /// the raw `.ext` form as usual.
+    public init(
+        _ data: Data,
+        limits: Limits = .default,
+        registry: ExtensionRegistry
+    ) {
+        self.data = [UInt8](data)
+        self.pos = 0
+        self.limits = limits
+        self.registry = registry
+    }
+
+    /// Create a decoder over the given bytes with the given limits and an
+    /// extension registry.
+    public init(
+        _ data: [UInt8],
+        limits: Limits = .default,
+        registry: ExtensionRegistry
+    ) {
+        self.data = data
+        self.pos = 0
+        self.limits = limits
+        self.registry = registry
     }
 
     /// The number of bytes consumed so far.
@@ -47,6 +81,26 @@ public struct Decoder: Sendable {
             throw MessagePackError.truncated(offset: pos)
         }
         return try decodeValue(depth: 0)
+    }
+
+    /// Decode the next value as an extension of the given type.
+    ///
+    /// The next value must be an extension whose type is `type` and for
+    /// which this decoder's registry has a handler; the handler's decoded
+    /// value is returned.
+    ///
+    /// - Throws: `MessagePackError.unknownExtType` if the value is not an
+    ///   extension of `type`, or if no handler for `type` is registered.
+    public mutating func decodeExtension<T: Sendable>(_ type: Int8) throws -> T {
+        let v = try decodeNext()
+        guard case .ext(let t, let data) = v, t == type else {
+            throw MessagePackError.unknownExtType(type)
+        }
+        guard let registry,
+              let result: T = try registry.decode(type, payload: data) else {
+            throw MessagePackError.unknownExtType(type)
+        }
+        return result
     }
 
     // MARK: - Core

@@ -25,6 +25,25 @@ public struct Encoder: Sendable {
     /// The bytes encoded so far.
     public var output: Data { Data(bytes) }
 
+    /// Encode a value as an extension of the given type, using the given
+    /// registry.
+    ///
+    /// The handler registered for `type` produces the payload; the result is
+    /// written as an extension of `type`.
+    ///
+    /// - Throws: `MessagePackError.unknownExtType` if no handler for `type`
+    ///   is registered in `registry`.
+    public mutating func encodeExtension<T: Sendable>(
+        _ type: Int8,
+        value: T,
+        registry: ExtensionRegistry
+    ) throws {
+        guard let payload = try registry.encode(type, value: value) else {
+            throw MessagePackError.unknownExtType(type)
+        }
+        try write(.ext(type, payload))
+    }
+
     // MARK: - Core
 
     private mutating func write(_ value: Value) throws {
