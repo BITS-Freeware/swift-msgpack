@@ -15,11 +15,11 @@ Add the package to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/Zyniker13/Geist3.git", from: "0.1.0"),
+    .package(url: "https://github.com/BITS-Freeware/swift-msgpack.git", from: "0.1.0"),
 ],
 targets: [
     .target(name: "MyTarget", dependencies: [
-        .product(name: "MessagePack", package: "Geist3"),
+        .product(name: "MessagePack", package: "swift-msgpack"),
     ]),
 ]
 ```
