@@ -15,6 +15,7 @@ The agent that builds this runs on a model that reads about 65,000 tokens at a t
 ## Rules
 
 - Run `scripts/check.sh` before every push. It must pass. CI runs the same thing.
+- CI also builds on Linux, which you can't run here. Use only the Swift standard library and the Foundation APIs that exist on Linux: never CoreFoundation (`CF…` functions and types), `Darwin`, or Objective-C bridging. CI uses the Swift preinstalled on the runner images; don't add a setup action or pin a Swift version.
 - Every change in behavior comes with tests. Every bug fix starts with a test that fails without the fix.
 - Never skip, disable or loosen a test or check to get green. Never edit the vendored conformance data except to update it from upstream, and say so in the commit.
 - Commit in small steps with clear messages. Never force-push or rewrite pushed history, and never delete `main`.
